@@ -69,6 +69,7 @@ export default function Home() {
     setPendingOrderId(null);
   };
 
+  // Mobile-compatible PDF download function
   const handleDownload = async (language: string) => {
     if (!downloadToken || !purchasedLanguages.includes(language)) {
       setDownloadError("You are not authorized to download this PDF.");
@@ -77,6 +78,17 @@ export default function Home() {
 
     setDownloadingLanguage(language);
     setDownloadError("");
+
+    // Detect iPhone and iPad browsers
+    const isIOS =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" &&
+        navigator.maxTouchPoints > 1);
+
+    // Open tab immediately to reduce popup blocking on iOS
+    const downloadTab = isIOS
+      ? window.open("about:blank", "_blank")
+      : null;
 
     try {
       const response = await fetch("/api/download", {
@@ -91,25 +103,66 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        const result = await response.json();
-        throw new Error(result.message || "Unable to download PDF.");
+        let message = "Unable to download PDF.";
+
+        try {
+          const result = await response.json();
+          message = result.message || message;
+        } catch {
+          // Keep default error message
+        }
+
+        throw new Error(message);
       }
 
       const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
 
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${language.toLowerCase()}.pdf`;
+      if (blob.size === 0) {
+        throw new Error("The PDF file is empty. Please try again.");
+      }
 
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      const pdfBlob = new Blob([blob], {
+        type: "application/pdf",
+      });
 
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const url = URL.createObjectURL(pdfBlob);
+      const filename = `${language.toLowerCase()}.pdf`;
+
+      if (isIOS) {
+        // iPhone/iPad Safari opens the PDF for preview.
+        // Customer can use Share > Save to Files.
+        if (downloadTab && !downloadTab.closed) {
+          downloadTab.location.href = url;
+        } else {
+          window.location.href = url;
+        }
+      } else {
+        // Android Chrome and desktop browsers
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = filename;
+        link.style.display = "none";
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      // Allow time for the browser to process the PDF
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 120000);
+
     } catch (err) {
+      if (downloadTab && !downloadTab.closed) {
+        downloadTab.close();
+      }
+
       setDownloadError(
-        err instanceof Error ? err.message : "Download failed."
+        err instanceof Error
+          ? err.message
+          : "Download failed. Please try again."
       );
     } finally {
       setDownloadingLanguage("");
@@ -254,6 +307,7 @@ export default function Home() {
             );
 
             setPendingOrderId(null);
+
           } catch (verificationError) {
             setError(
               verificationError instanceof Error
@@ -285,6 +339,7 @@ export default function Home() {
       });
 
       razorpay.open();
+
     } catch (err) {
       setError(
         err instanceof Error
@@ -328,6 +383,7 @@ export default function Home() {
         <form onSubmit={handleSubmit}>
           <div className="inputGroup">
             <label>Full Name *</label>
+
             <input
               type="text"
               placeholder="Enter your full name"
@@ -345,6 +401,7 @@ export default function Home() {
 
           <div className="inputGroup">
             <label>Mobile Number *</label>
+
             <input
               type="tel"
               inputMode="numeric"
@@ -357,6 +414,7 @@ export default function Home() {
                   ...form,
                   mobile: e.target.value.replace(/\D/g, ""),
                 });
+
                 setError("");
                 setSuccessMessage("");
                 setPendingOrderId(null);
@@ -367,6 +425,7 @@ export default function Home() {
 
           <div className="inputGroup">
             <label>Email Address *</label>
+
             <input
               type="email"
               placeholder="Enter your email address"
