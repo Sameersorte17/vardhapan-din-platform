@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 
 const ALLOWED_LANGUAGES = ["English", "Marathi", "Hindi"];
-const PRICE_PER_PDF = 1;
+const PRICE_PER_PDF = 149;
 
 export async function POST(request: Request) {
   let connection;

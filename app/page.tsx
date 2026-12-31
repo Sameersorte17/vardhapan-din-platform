@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-const PDF_PRICE = 1;
+const PDF_PRICE = 149;
 
 const languages = [
   { id: "English", name: "English PDF" },
